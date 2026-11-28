@@ -16,6 +16,12 @@ onto master `36d818e16` and running **Qwen3.8-Flash-Next UD-IQ1_S (66.4 GB)** on
 The 66 GB never loads: the trunk, an expert-slab cache and KV stay resident; routed experts are
 demand-read with O_DIRECT. Coherent code generation and a working tool call were verified.
 
+## Upstream report
+
+- Public issue with the repro, measured shapes and the two-line cache-default fix:
+  https://github.com/EVILROBOTBUILDER/qfn-llama-notes/issues/1
+- The fleet GitHub token cannot comment on `ggml-org/llama.cpp`; the issue @-mentions the PR author.
+
 ## Branch
 
 - Fork: https://github.com/EVILROBOTBUILDER/llama.cpp

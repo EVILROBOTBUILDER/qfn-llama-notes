@@ -1,6 +1,6 @@
 # Upstream-quality fix and rebase notes for PR #25294
 
-Prepared for Mark to authorize publication. No push, no PR opened.
+Published 2026-11-27 as issue #1 in this repo and in the fork branch; the fleet token cannot comment on `ggml-org/llama.cpp`, so no upstream comment/PR was opened.
 
 ## 1. Bug: the auto expert-cache default is below the waved-prefill minimum
 
