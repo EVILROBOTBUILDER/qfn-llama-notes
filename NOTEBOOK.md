@@ -211,3 +211,56 @@ GPU contention is exact and reproducible: at 18:50:38 the factory had 18.8 GB re
 `cudaMalloc failed: out of memory` / `failed to allocate CUDA0 buffer of size 8349292544`.
 Two minutes later the same command with 48 slots succeeded at 8.2 GB peak. Any recipe for this box
 must either pre-flight free VRAM or use `-ngl <= 24` with a small cache.
+
+## Step 11 — short-context sweep (factory census done, GPU idle)
+Fixed `-ngl 99`, `-c 1024`, 65-token prompt, 57-token answer, server-reported timings. Full CSV:
+`sweep.csv`, raw JSON `sweep.json`.
+
+| cache | io-thr | load s | TTFT s | prefill tok/s | decode tok/s | VRAM MiB | RSS MiB | swap MiB | disk read GB |
+|---|---|---|---|---|---|---|---|---|---|
+| 48s | 4 | 3.53 | 8.60 | 17.9 | 9.22 | 7613 | 1602 | 0 | 27.7 |
+| 48s | 8 | 3.02 | 6.80 | 23.8 | 11.15 | 7615 | 1603 | 0 | 27.7 |
+| 48s | 16 | 3.02 | 6.67 | 24.8 | 11.21 | 7617 | 1616 | 0 | 27.7 |
+| 96s | 4 | 3.02 | 6.53 | 20.6 | 13.49 | 10599 | 1581 | 0 | 20.0 |
+| 96s | 8 | 3.02 | 5.53 | 27.3 | 14.42 | 10601 | 1580 | 0 | 20.0 |
+| 96s | 16 | 3.02 | 5.43 | 28.3 | 14.47 | 10603 | 1587 | 0 | 20.0 |
+| 128s | 4 | 3.02 | 5.83 | 21.6 | 16.06 | 12591 | 1573 | 0 | 17.1 |
+| 128s | 8 | 3.02 | 5.04 | 28.3 | 16.61 | 12593 | 1579 | 0 | 17.1 |
+| 128s | 16 | 3.01 | 4.92 | 29.3 | 16.76 | 12595 | 1585 | 0 | 17.1 |
+| 192s | 4 | 3.02 | 5.11 | 22.9 | 19.73 | 16571 | 1569 | 0 | 14.5 |
+| 192s | 8 | 3.02 | 4.43 | 30.0 | 19.94 | 16573 | 1573 | 0 | 14.5 |
+| 192s | 16 | 3.02 | 4.34 | 31.5 | 19.76 | 16575 | 1576 | 0 | 14.5 |
+
+Reading:
+- decode is almost linear in cache slots (9.2 → 19.9), because disk read per request halves
+  (27.7 → 14.5 GB). The tier is I/O-bound, so VRAM for cache is the lever.
+- I/O threads: 4 is clearly worse (prefill −25%, decode −10–17%); 8 and 16 are equal for decode,
+  16 marginally better for prefill/TTFT at 128–192 slots. 8 is the sane default; 16 if prefill
+  matters.
+- load ~3.0 s with warm directory metadata; host RSS stays ~1.57–1.62 GB, zero swap. All the
+  resident pressure is VRAM, not RAM.
+- TTFT is prefill + first token: 4.3 s at 192s/16 vs 8.6 s at 48s/4. On a 65-token prompt.
+
+## Step 12 — final coding probe at the best point
+`-ngl 99`, 192s, 1024 ctx, 512-token budget: 81-token prompt at 33.90 tok/s, 197-token answer at
+**22.33 tok/s**, `finish=stop`, complete correct `merge_sorted`; 16,573 MiB VRAM, VmHWM 1.62 GB,
+0 swap, 272 major faults. This is the usable configuration.
+
+## Step 13 — small-image vision retest (not the 8K case)
+256×192 PNG, `--image-min-tokens 256`, `-ngl 99`, 128s, 2048 ctx:
+```
+prompt_n = 327   (256 image + text)
+prompt   64.05 tok/s   (5.11 s)
+decode   17.88 tok/s   (96 tok, cap hit in reasoning)
+```
+Reasoning correctly described "a red square in the upper-left, a blue rectangle lower-right,
+and small text TEST IMAGE at the top centre". Vision is fine; the 8K image run earlier was simply a
+low-offload config with a huge image-token prefill.
+
+## Step 14 — final inventory
+- Branch `qfn-disk-moe-work` @ `17979a712`; build `build-qfn`; weights 66.4 GB + MTP 4.14 GB +
+  mmproj 0.9 GB under `/home/mark/models/gguf/qwen3.8-flash-next/`.
+- No QFN server left running; port 11610 free; GPU returned to idle.
+- Nothing in the live `build/bin`, llama-swap config, factory profiles or OTL lane was modified.
+- Upstream fix (3*n_expert_used default) + rebase notes: `PATCH-UPSTREAM.md`.
+- Public notes carried by the orchestrator: `EVILROBOTBUILDER/qfn-llama-notes`.

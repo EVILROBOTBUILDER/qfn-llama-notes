@@ -8,13 +8,16 @@ onto master `36d818e16` and running **Qwen3.8-Flash-Next UD-IQ1_S (66.4 GB)** on
 
 | shape | decode | prefill | VRAM (process) | host RSS |
 |---|---:|---:|---:|---:|
+| `-ngl 99`, 192 slots, 1K ctx | **22.33 tok/s** | **33.90 tok/s** | ~16.6 GB | 1.62 GB |
 | `-ngl 99`, 128 slots, 8K ctx | **15.58 tok/s** | **27.22 tok/s** | ~12.8 GB | 1.47 GB |
 | `-ngl 99`, 48 slots, 8K ctx | 11.8 tok/s | 16.9 tok/s | ~8.1 GB | 1.0 GB |
 | `-ngl 24`, 32 slots, 8K ctx | 4.39 tok/s | 2.14 tok/s | ~3.9 GB | 3.26 GB |
 | `-ngl 8`, 32 slots, 8K ctx | 4.47 tok/s | 2.37 tok/s | ~3.3 GB | 6.59 GB |
 
 The 66 GB never loads: the trunk, an expert-slab cache and KV stay resident; routed experts are
-demand-read with O_DIRECT. Coherent code generation and a working tool call were verified.
+demand-read with O_DIRECT. Best point: 192-slot cache, 8–16 I/O threads, 0 swap. The cache sweep
+runs 9.2 → 19.9 tok/s decode as slots go 48 → 192 (disk read 27.7 → 14.5 GB per request).
+Vision works at 256×192 (`--image-min-tokens 256`): 64 tok/s prefill, 17.9 tok/s decode.
 
 ## Upstream report
 
