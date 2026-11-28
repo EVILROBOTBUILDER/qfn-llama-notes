@@ -1,7 +1,7 @@
 # QFN on llama.cpp — Qwen3.8-Flash-Next (66.4 GB) on a 24 GB RTX 4090
 
 This is the lab record of porting **llama.cpp PR #25294** ("stream MoE routed experts from disk")
-onto master  and running **Qwen3.8-Flash-Next UD-IQ1_S (66.4 GB)** on a single
+onto master `36d818e16` and running **Qwen3.8-Flash-Next UD-IQ1_S (66.4 GB)** on a single
 24 GB RTX 4090 with 30 GB host RAM — no Strata.
 
 ## Headline result
